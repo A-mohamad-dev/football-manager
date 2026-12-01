@@ -1,105 +1,152 @@
 # Football Club & Squad Management System
 
-Console program in C11 for the module *Programmierung 1*. It manages football
-clubs and players, which are linked through `Player.club_id`.
+A modular, command-line football management application written in C (C11). The program allows users to manage football clubs and players, maintain squad assignments, store data in files, sort records, and generate statistical reports.
 
-## Build and run
+## Features
 
-```bash
-make            # builds ./football  (compiler flags: -std=c11 -Wall -Wextra -Wpedantic)
-make run        # starts the program with the sample data in data/
-./football      # without arguments it uses clubs.csv and players.txt in the current folder
-./football data/clubs.csv data/players.txt   # or name the two files yourself
-make test       # unit tests + scripted CLI tests
-make asan       # build with AddressSanitizer and UndefinedBehaviorSanitizer
-make zip        # submission ZIP with ONLY the .c and .h files
-```
+### Club Management
 
-If `cc` is not your compiler: `make CC=clang`.
+- Create, view, update, and delete clubs.
+- Store club names, locations, budgets, and other information.
+- Display club details and squad information.
 
-## Project structure
+### Player Management
 
-```
+- Create, view, update, and delete players.
+- Assign players to clubs or manage them as free agents.
+- Store player information, including name, age, nationality, position, and market value.
+- Support position-specific statistics for goalkeepers and outfield players.
+
+### Sorting
+
+Records can be sorted using different criteria, including:
+
+- Player name
+- Player age
+- Player market value
+- Club name
+
+### Analytics and Reports
+
+- Calculate the total market value of club squads.
+- Calculate average squad age.
+- Evaluate squad value in relation to club budgets.
+- Generate league-wide statistics.
+- Identify top scorers and best-performing goalkeepers.
+
+### Data Persistence
+
+- Save and load club and player data using text files.
+- Maintain data between program executions.
+- Handle file errors and invalid data.
+
+### Input Validation
+
+- Validate numeric and text input.
+- Handle invalid user input safely.
+- Prevent invalid selections and indices.
+- Check memory allocation failures.
+
+## Requirements
+
+- C compiler supporting the C11 standard
+- GNU Make
+
+## Build and Run
+
+Clone the repository:
+
+git clone https://github.com/A-mohamad-dev/football-manager.git
+cd football-manager
+
+Compile the program:
+
+make
+
+Run the application:
+
+./football
+
+Clean generated build files:
+
+make clean
+
+## Project Structure
+
 football-manager/
-├── README.md
+├── data/
+│   ├── clubs.csv
+│   └── players.txt
+├── include/
+│   ├── analytics.h
+│   ├── club_manager.h
+│   ├── file_io.h
+│   ├── input_utils.h
+│   ├── models.h
+│   └── player_manager.h
+├── src/
+│   ├── analytics.c
+│   ├── club_manager.c
+│   ├── file_io.c
+│   ├── input_utils.c
+│   ├── main.c
+│   └── player_manager.c
+├── tests/
+│   ├── test_cli.sh
+│   └── test_units.c
 ├── Makefile
-├── src/        main.c, club_manager.c, player_manager.c, file_io.c, analytics.c, input_utils.c
-├── include/    models.h, club_manager.h, player_manager.h, file_io.h, analytics.h, input_utils.h
-├── data/       clubs.csv, players.txt   (sample data)
-└── tests/      test_units.c, test_cli.sh
-```
+├── README.md
+└── .gitignore
 
-## Modules
+## Architecture
 
-| File | Responsibility |
-|------|----------------|
-| `models.h` | `Club`, `Player`, `enum Position`, `union PlayerStats`, array structs, limits |
-| `main.c` | load -> menu loop -> save -> free |
-| `club_manager.c/.h` | dynamic club array (malloc/realloc/free), club menu actions, sorting |
-| `player_manager.c/.h` | dynamic player array, player menu actions, sorting, orphan handling |
-| `file_io.c/.h` | load/save: `clubs.csv` (`;` separated) and `players.txt` (`key=value` blocks) |
-| `analytics.c/.h` | calculations that combine both arrays via `club_id` |
-| `input_utils.c/.h` | `fgets` + `strtol`/`strtod` based input, parsing helpers |
-| `tests/` | `test_units.c` (C unit tests), `test_cli.sh` (scripted program runs) |
-| `data/clubs.csv`, `data/players.txt` | sample data |
+The application follows a modular architecture. Each module is responsible for a specific part of the system.
 
-## Data formats
+Module| Responsibility
+"main.c"| Main menu and application control flow
+"club_manager.c"| Club creation, modification, deletion, and management
+"player_manager.c"| Player creation, modification, deletion, and sorting
+"file_io.c"| Loading and saving application data
+"analytics.c"| Statistical calculations and reports
+"input_utils.c"| Input handling and validation
 
-`clubs.csv` - money is in million EUR:
+The header files in "include/" contain the corresponding declarations and shared data structures.
 
-```
-1;Dynamo Dresden;Dresden;5.00
-```
+## Data Formats
 
-`players.txt` - one block per player, empty line between blocks. A goalkeeper
-has `saves` + `clean_sheets`, a field player `goals` + `assists`:
+### Clubs
 
-```
-id=1
-name=Jonas Weber
-age=29
-market_value=1.20
-club_id=1
-position=GOALKEEPER
-saves=84
-clean_sheets=7
-```
+Club data is stored in "data/clubs.csv" using semicolon-separated values.
 
-`club_id=0` means free agent.
+id;name;city;budget
 
-## Design decisions
+### Players
 
-- **Dynamic arrays:** `{items, size, capacity}`. Capacity starts at 4 and doubles
-  when full (`realloc` through a temporary pointer, so nothing is lost if it
-  fails). When only a quarter is used after a delete, the capacity is halved.
-- **Union:** `enum Position` says which member of `PlayerStats` is valid. The
-  stats are cleared (`memset`) when the position changes, and ALWAYS read after
-  checking the position.
-- **Input:** no `scanf`. A whole line is read with `fgets`, then converted with
-  `strtol`/`strtod`; trailing garbage, overflow, empty input and out-of-range
-  values are rejected and the question is asked again. Too-long lines are
-  discarded. EOF (Ctrl+D) ends the program cleanly instead of looping.
-- **Referential integrity:** deleting a club asks for confirmation and makes its
-  players free agents (`club_id = 0`). Players that point to a non-existing club
-  in the file are repaired on start.
-- **Files:** saved after every change and on exit. A missing file means "start
-  empty". Damaged lines/blocks are skipped with a warning. If loading fails
-  completely the program exits WITHOUT saving, so existing files are not overwritten.
-- **Sorting:** done on a copy with `qsort`, so the stored order never changes.
-- **Money:** All monetary values are stored in million EUR (e.g. `12.5` means €12.5 million). The squad market value is the sum of all players' market values. Budget coverage is calculated as `(transfer budget / squad market value) * 100`. This percentage compares the transfer budget with the squad's market value; it does not represent actual transfer expenditure.
+Player data is stored in "data/players.txt" using key-value records.
 
-## Git / GitHub (Termux)
+Each player record contains general information and position-specific statistics.
 
-```bash
-cd ~/projects/c/football-manager
-git init
-git add .
-git commit -m "Football manager: initial version"
-# create an empty repo "football-manager" on github.com, then:
-git branch -M main
-git remote add origin https://github.com/<your-username>/football-manager.git
-git push -u origin main
-```
+## Design Decisions
 
-GitHub does not accept your password for `git push`; use `gh auth login`
-(`pkg install gh`) or a personal access token.
+- Modular architecture: Separates application responsibilities into independent modules.
+- Structures ("struct"): Represent clubs, players, and related data.
+- Enumerations ("enum"): Represent player positions.
+- Unions ("union"): Store position-specific player statistics efficiently.
+- Dynamic memory allocation: Uses "malloc", "realloc", and "free" to manage dynamically sized arrays.
+- Input validation: Uses "fgets", "strtol", and "strtod" for safer input processing.
+- Data integrity: Handles player assignments when clubs are deleted by converting affected players into free agents.
+- Error handling: Checks file operations, memory allocations, and invalid input conditions.
+
+## Testing
+
+The project includes unit tests and scripted command-line tests.
+
+Run the complete test suite:
+
+make test
+
+Build the application with AddressSanitizer and UndefinedBehaviorSanitizer:
+
+make asan
+
+These tools help identify memory-related errors and undefined behavior.
