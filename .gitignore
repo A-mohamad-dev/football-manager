@@ -1,0 +1,8 @@
+# build output
+football
+football_asan
+build/
+*.o
+tests/test_units
+*.tmp
+football-manager-submission.zip

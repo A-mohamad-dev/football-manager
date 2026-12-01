@@ -1,0 +1,134 @@
+id=1
+name=Jonas Weber
+age=29
+market_value=1.20
+club_id=1
+position=GOALKEEPER
+saves=84
+clean_sheets=7
+
+id=2
+name=Felix Hartmann
+age=24
+market_value=2.50
+club_id=1
+position=FIELD_PLAYER
+goals=6
+assists=4
+
+id=3
+name=Tom Richter
+age=31
+market_value=1.80
+club_id=1
+position=FIELD_PLAYER
+goals=2
+assists=7
+
+id=4
+name=Max Kuehn
+age=21
+market_value=3.00
+club_id=1
+position=FIELD_PLAYER
+goals=9
+assists=2
+
+id=5
+name=Ben Fischer
+age=27
+market_value=18.00
+club_id=2
+position=GOALKEEPER
+saves=96
+clean_sheets=10
+
+id=6
+name=Luca Moreau
+age=23
+market_value=45.00
+club_id=2
+position=FIELD_PLAYER
+goals=14
+assists=8
+
+id=7
+name=Noah Silva
+age=25
+market_value=38.00
+club_id=2
+position=FIELD_PLAYER
+goals=7
+assists=11
+
+id=8
+name=Ivan Petrov
+age=29
+market_value=22.50
+club_id=2
+position=FIELD_PLAYER
+goals=5
+assists=3
+
+id=9
+name=Manuel Roth
+age=30
+market_value=35.00
+club_id=3
+position=GOALKEEPER
+saves=70
+clean_sheets=14
+
+id=10
+name=Leon Schaefer
+age=24
+market_value=90.00
+club_id=3
+position=FIELD_PLAYER
+goals=22
+assists=9
+
+id=11
+name=Kai Lindberg
+age=26
+market_value=70.00
+club_id=3
+position=FIELD_PLAYER
+goals=11
+assists=15
+
+id=12
+name=Paul Neumann
+age=26
+market_value=15.00
+club_id=4
+position=GOALKEEPER
+saves=101
+clean_sheets=8
+
+id=13
+name=Emil Berger
+age=22
+market_value=55.00
+club_id=4
+position=FIELD_PLAYER
+goals=12
+assists=6
+
+id=14
+name=Marco Vidal
+age=28
+market_value=40.00
+club_id=4
+position=FIELD_PLAYER
+goals=8
+assists=10
+
+id=15
+name=Dario Costa
+age=33
+market_value=6.00
+club_id=0
+position=FIELD_PLAYER
+goals=3
+assists=5
