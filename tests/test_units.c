@@ -168,12 +168,12 @@ static void test_player_list_and_relation(void) {
     Player p2 = make_player(2, "P2", 21, 6.0, 1, GOALKEEPER, 3, 4);
     Player p3 = make_player(3, "P3", 22, 7.0, 2, FIELD_PLAYER, 5, 6);
     Player p4 = make_player(4, "P4", 23, 8.0, 42, FIELD_PLAYER, 0, 0); /* orphan */
-    player_list_add(&players, &p1);
-    player_list_add(&players, &p2);
-    player_list_add(&players, &p3);
-    player_list_add(&players, &p4);
+    CHECK(player_list_add(&players, &p1));
+    CHECK(player_list_add(&players, &p2));
+    CHECK(player_list_add(&players, &p3));
+    CHECK(player_list_add(&players, &p4));
     Player p5 = make_player(5, "P5", 24, 9.0, 2, FIELD_PLAYER, 0, 0);
-    player_list_add(&players, &p5);
+    CHECK(player_list_add(&players, &p5));
 
     CHECK(players.capacity == 8);
     CHECK(player_next_id(&players) == 6);
