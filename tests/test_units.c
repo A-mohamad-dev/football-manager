@@ -172,8 +172,11 @@ static void test_player_list_and_relation(void) {
     player_list_add(&players, &p2);
     player_list_add(&players, &p3);
     player_list_add(&players, &p4);
+    Player p5 = make_player(5, "P5", 24, 9.0, 2, FIELD_PLAYER, 0, 0);
+    player_list_add(&players, &p5);
 
-    CHECK(player_next_id(&players) == 5);
+    CHECK(players.capacity == 8);
+    CHECK(player_next_id(&players) == 6);
     CHECK(player_count_in_club(&players, 1) == 2);
 
     /* player with a club that does not exist becomes a free agent */
@@ -187,7 +190,7 @@ static void test_player_list_and_relation(void) {
     CHECK(player_count_in_club(&players, FREE_AGENT_ID) == 3);
 
     player_list_remove_at(&players, 0);
-    CHECK(players.size == 3 && players.items[0].id == 2);
+    CHECK(players.size == 4 && players.items[0].id == 2);
 
     club_list_free(&clubs);
     player_list_free(&players);

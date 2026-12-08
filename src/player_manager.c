@@ -33,7 +33,7 @@ static bool player_list_reserve(PlayerList *list, size_t min_capacity) {
     size_t new_capacity = (list->capacity == 0) ? INITIAL_CAPACITY : list->capacity;
 
     while (new_capacity < min_capacity) {
-        if (new_capacity < min_capacity) {
+        if (new_capacity > SIZE_MAX / sizeof *list->items / 2) {
             new_capacity = min_capacity;
             break;
         }
