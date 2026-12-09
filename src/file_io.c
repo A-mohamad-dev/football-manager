@@ -1,13 +1,9 @@
-#define _POSIX_C_SOURCE 200809L
-
 #include "file_io.h"
 
 #include <errno.h>
-#include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include <unistd.h>
 
 #include "club_manager.h"
 #include "input_utils.h"
@@ -127,74 +123,21 @@ bool load_clubs(const char *path, ClubList *clubs) {
     return ok;
 }
 
-static FILE *open_temp_file(const char *path, char **temp_path_out) {
-    if (path == NULL || path[0] == '\0' || temp_path_out == NULL) {
-        return NULL;
-    }
-
-    *temp_path_out = NULL;
-
-    const char suffix[] = ".tmp.XXXXXX";
-    size_t path_length = strlen(path);
-
-    if (path_length > SIZE_MAX - sizeof suffix) {
-        return NULL;
-    }
-
-    char *temp_path = malloc(path_length + sizeof suffix);
-    if (temp_path == NULL) {
-        return NULL;
-    }
-
-    memcpy(temp_path, path, path_length);
-    memcpy(temp_path + path_length, suffix, sizeof suffix);
-
-    int fd = mkstemp(temp_path);
-    if (fd == -1) {
-        perror("mkstemp");
-        free(temp_path);
-        return NULL;
-    }
-
-    FILE *file = fdopen(fd, "w");
-    if (file == NULL) {
-        perror("fdopen");
-        close(fd);
-        remove(temp_path);
-        free(temp_path);
-        return NULL;
-    }
-
-    *temp_path_out = temp_path;
-    return file;
-}
-
-static bool finish_temp_file(FILE *file, char *temp_path, const char *path, bool write_ok) {
+/* Closes the file and reports whether everything was written successfully. */
+static bool finish_write(FILE *file, const char *path, bool write_ok) {
     bool success = write_ok && !ferror(file);
 
     if (fclose(file) != 0) {
         success = false;
     }
-
-    if (success && rename(temp_path, path) == 0) {
-        free(temp_path);
-        return true;
-    }
-
-    if (success) {
-        perror("rename");
-    } else {
+    if (!success) {
         fprintf(stderr, "Error: could not write '%s'.\n", path);
     }
-
-    remove(temp_path);
-    free(temp_path);
-    return false;
+    return success;
 }
 
 bool save_clubs(const char *path, const ClubList *clubs) {
-    char *temp_path = NULL;
-    FILE *file = open_temp_file(path, &temp_path);
+    FILE *file = fopen(path, "w");
 
     if (file == NULL) {
         perror(path);
@@ -213,7 +156,7 @@ bool save_clubs(const char *path, const ClubList *clubs) {
         }
     }
 
-    return finish_temp_file(file, temp_path, path, write_ok);
+    return finish_write(file, path, write_ok);
 }
 
 enum {
@@ -436,8 +379,7 @@ bool load_players(const char *path, PlayerList *players) {
 }
 
 bool save_players(const char *path, const PlayerList *players) {
-    char *temp_path = NULL;
-    FILE *file = open_temp_file(path, &temp_path);
+    FILE *file = fopen(path, "w");
 
     if (file == NULL) {
         perror(path);
@@ -483,5 +425,5 @@ bool save_players(const char *path, const PlayerList *players) {
             break;
         }
     }
-    return finish_temp_file(file, temp_path, path, write_ok);
+    return finish_write(file, path, write_ok);
 }
