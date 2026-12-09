@@ -201,16 +201,19 @@ bool save_clubs(const char *path, const ClubList *clubs) {
         return false;
     }
 
+    bool write_ok = true;
+
     for (size_t i = 0; i < clubs->size; i++) {
         const Club *club = &clubs->items[i];
 
         if (fprintf(file, "%d;%s;%s;%.2f\n", club->id, club->name, club->city,
                     club->transfer_budget) < 0) {
+            write_ok = false;
             break;
         }
     }
 
-    return finish_temp_file(file, temp_path, path, true);
+    return finish_temp_file(file, temp_path, path, write_ok);
 }
 
 enum {
