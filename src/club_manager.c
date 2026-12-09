@@ -24,8 +24,18 @@ static bool club_list_reserve(ClubList *list, size_t min_capacity) {
     if (min_capacity <= list->capacity) {
         return true;
     }
+
+    if (min_capacity > SIZE_MAX / sizeof *list->items) {
+        return false;
+    }
+
     size_t new_capacity = (list->capacity == 0) ? INITIAL_CAPACITY : list->capacity;
+
     while (new_capacity < min_capacity) {
+        if (new_capacity > SIZE_MAX / sizeof *list->items / 2) {
+            new_capacity = min_capacity;
+            break;
+        }
         new_capacity *= 2;
     }
 
@@ -33,6 +43,7 @@ static bool club_list_reserve(ClubList *list, size_t min_capacity) {
     if (bigger == NULL) {
         return false;
     }
+
     list->items = bigger;
     list->capacity = new_capacity;
     return true;

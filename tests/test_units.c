@@ -323,12 +323,18 @@ static void test_damaged_files(void) {
                     "this line has no equals sign\n\n"
                     "\n\n"
                     "id=5\nname=Last Keeper\nage=31\nmarket_value=2\nclub_id=0\n"
-                    "clean_sheets=4\nsaves=40\nposition=GOALKEEPER"); /* order differs, no end */
+                    "clean_sheets=4\nsaves=40\nposition=GOALKEEPER\n\n"
+                    "id=6\nname=Bad Keeper\nage=28\nmarket_value=1\nclub_id=0\n"
+                    "position=GOALKEEPER\ngoals=5\n\n"
+                    "id=7\nname=Bad Field Player\nage=22\nmarket_value=2\nclub_id=0\n"
+                    "position=FIELD_PLAYER\nsaves=30"); /* wrong statistics */
 
     PlayerList players;
     player_list_init(&players);
     CHECK(load_players(TEST_PLAYERS_FILE, &players));
     CHECK(players.size == 2);
+    CHECK(player_find_index(&players, 6) == -1);
+    CHECK(player_find_index(&players, 7) == -1);
     CHECK(players.items[0].id == 1);
     CHECK(players.items[0].stats.field_player.goals == 3);
     CHECK(players.items[1].id == 5);

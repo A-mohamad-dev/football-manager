@@ -1,9 +1,13 @@
+#define _POSIX_C_SOURCE 200809L
+
 #include "file_io.h"
 
 #include <errno.h>
+#include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <unistd.h>
 
 #include "club_manager.h"
 #include "input_utils.h"
@@ -123,8 +127,75 @@ bool load_clubs(const char *path, ClubList *clubs) {
     return ok;
 }
 
+static FILE *open_temp_file(const char *path, char **temp_path_out) {
+    if (path == NULL || path[0] == '\0' || temp_path_out == NULL) {
+        return NULL;
+    }
+
+    *temp_path_out = NULL;
+
+    const char suffix[] = ".tmp.XXXXXX";
+    size_t path_length = strlen(path);
+
+    if (path_length > SIZE_MAX - sizeof suffix) {
+        return NULL;
+    }
+
+    char *temp_path = malloc(path_length + sizeof suffix);
+    if (temp_path == NULL) {
+        return NULL;
+    }
+
+    memcpy(temp_path, path, path_length);
+    memcpy(temp_path + path_length, suffix, sizeof suffix);
+
+    int fd = mkstemp(temp_path);
+    if (fd == -1) {
+        perror("mkstemp");
+        free(temp_path);
+        return NULL;
+    }
+
+    FILE *file = fdopen(fd, "w");
+    if (file == NULL) {
+        perror("fdopen");
+        close(fd);
+        remove(temp_path);
+        free(temp_path);
+        return NULL;
+    }
+
+    *temp_path_out = temp_path;
+    return file;
+}
+
+static bool finish_temp_file(FILE *file, char *temp_path, const char *path, bool write_ok) {
+    bool success = write_ok && !ferror(file);
+
+    if (fclose(file) != 0) {
+        success = false;
+    }
+
+    if (success && rename(temp_path, path) == 0) {
+        free(temp_path);
+        return true;
+    }
+
+    if (success) {
+        perror("rename");
+    } else {
+        fprintf(stderr, "Error: could not write '%s'.\n", path);
+    }
+
+    remove(temp_path);
+    free(temp_path);
+    return false;
+}
+
 bool save_clubs(const char *path, const ClubList *clubs) {
-    FILE *file = fopen(path, "w");
+    char *temp_path = NULL;
+    FILE *file = open_temp_file(path, &temp_path);
+
     if (file == NULL) {
         perror(path);
         return false;
@@ -139,14 +210,7 @@ bool save_clubs(const char *path, const ClubList *clubs) {
         }
     }
 
-    int write_error = ferror(file);
-
-    if (fclose(file) != 0 || write_error) {
-        printf("Error: could not write '%s'.\n", path);
-        return false;
-    }
-
-    return true;
+    return finish_temp_file(file, temp_path, path, true);
 }
 
 enum {
@@ -162,6 +226,7 @@ enum {
 typedef struct {
     Player player;
     int goals, assists, saves, clean_sheets;
+    bool has_goals, has_assists, has_saves, has_clean_sheets;
     unsigned int seen;
     bool started;
     bool invalid;
@@ -224,16 +289,32 @@ static bool apply_key(PlayerRecord *record, const char *key, const char *value) 
     }
 
     if (strcmp(key, "goals") == 0) {
-        return parse_int(value, 0, MAX_STAT, &record->goals);
+        ok = parse_int(value, 0, MAX_STAT, &record->goals);
+        if (ok) {
+            record->has_goals = true;
+        }
+        return ok;
     }
     if (strcmp(key, "assists") == 0) {
-        return parse_int(value, 0, MAX_STAT, &record->assists);
+        ok = parse_int(value, 0, MAX_STAT, &record->assists);
+        if (ok) {
+            record->has_assists = true;
+        }
+        return ok;
     }
     if (strcmp(key, "saves") == 0) {
-        return parse_int(value, 0, MAX_STAT, &record->saves);
+        ok = parse_int(value, 0, MAX_STAT, &record->saves);
+        if (ok) {
+            record->has_saves = true;
+        }
+        return ok;
     }
     if (strcmp(key, "clean_sheets") == 0) {
-        return parse_int(value, 0, MAX_STAT, &record->clean_sheets);
+        ok = parse_int(value, 0, MAX_STAT, &record->clean_sheets);
+        if (ok) {
+            record->has_clean_sheets = true;
+        }
+        return ok;
     }
     return false;
 }
@@ -252,13 +333,27 @@ static bool commit_record(PlayerList *players, PlayerRecord *record, const char 
     }
 
     if (record->player.position == GOALKEEPER) {
+        if (record->has_goals || record->has_assists) {
+            printf("Warning: %s, player block before line %d skipped (field-player statistics for "
+                   "goalkeeper).\n",
+                   path, line_no);
+            return true;
+        }
+
         record->player.stats.goalkeeper.saves = record->saves;
         record->player.stats.goalkeeper.clean_sheets = record->clean_sheets;
     } else if (record->player.position == FIELD_PLAYER) {
+        if (record->has_saves || record->has_clean_sheets) {
+            printf("Warning: %s, player block before line %d skipped (goalkeeper statistics for "
+                   "field player).\n",
+                   path, line_no);
+            return true;
+        }
+
         record->player.stats.field_player.goals = record->goals;
         record->player.stats.field_player.assists = record->assists;
     } else {
-        printf("Warning: %s, player block before line %d skipped (invalid position). \n", path,
+        printf("Warning: %s, player block before line %d skipped (invalid position).\n", path,
                line_no);
         return true;
     }
@@ -338,78 +433,52 @@ bool load_players(const char *path, PlayerList *players) {
 }
 
 bool save_players(const char *path, const PlayerList *players) {
-    FILE *file = fopen(path, "w");
+    char *temp_path = NULL;
+    FILE *file = open_temp_file(path, &temp_path);
+
     if (file == NULL) {
         perror(path);
         return false;
     }
 
+    bool write_ok = true;
+
     for (size_t i = 0; i < players->size; i++) {
         const Player *player = &players->items[i];
-        int write_result;
 
-        write_result = fprintf(file, "id=%d\n", player->id);
-        if (write_result < 0)
+        if (fprintf(file, "id=%d\n", player->id) < 0 ||
+            fprintf(file, "name=%s\n", player->name) < 0 ||
+            fprintf(file, "age=%d\n", player->age) < 0 ||
+            fprintf(file, "market_value=%.2f\n", player->market_value) < 0 ||
+            fprintf(file, "club_id=%d\n", player->club_id) < 0) {
+            write_ok = false;
             break;
-
-        write_result = fprintf(file, "name=%s\n", player->name);
-        if (write_result < 0)
-            break;
-
-        write_result = fprintf(file, "age=%d\n", player->age);
-        if (write_result < 0)
-            break;
-
-        write_result = fprintf(file, "market_value=%.2f\n", player->market_value);
-        if (write_result < 0)
-            break;
-
-        write_result = fprintf(file, "club_id=%d\n", player->club_id);
-        if (write_result < 0)
-            break;
-
-        if (player->position == GOALKEEPER) {
-            write_result = fprintf(file, "position=GOALKEEPER\n");
-            if (write_result < 0)
-                break;
-
-            write_result = fprintf(file, "saves=%d\n", player->stats.goalkeeper.saves);
-            if (write_result < 0)
-                break;
-
-            write_result =
-                fprintf(file, "clean_sheets=%d\n", player->stats.goalkeeper.clean_sheets);
-            if (write_result < 0)
-                break;
-        } else if (player->position == FIELD_PLAYER) {
-            write_result = fprintf(file, "position=FIELD_PLAYER\n");
-            if (write_result < 0)
-                break;
-
-            write_result = fprintf(file, "goals=%d\n", player->stats.field_player.goals);
-            if (write_result < 0)
-                break;
-
-            write_result = fprintf(file, "assists=%d\n", player->stats.field_player.assists);
-            if (write_result < 0)
-                break;
-        } else {
-            fprintf(stderr, "Error: invalid position for player ID %d.\n", player->id);
-            fclose(file);
-            return false;
         }
 
-        write_result = fprintf(file, "\n");
-        if (write_result < 0)
+        if (player->position == GOALKEEPER) {
+            if (fprintf(file, "position=GOALKEEPER\n") < 0 ||
+                fprintf(file, "saves=%d\n", player->stats.goalkeeper.saves) < 0 ||
+                fprintf(file, "clean_sheets=%d\n", player->stats.goalkeeper.clean_sheets) < 0) {
+                write_ok = false;
+                break;
+            }
+        } else if (player->position == FIELD_PLAYER) {
+            if (fprintf(file, "position=FIELD_PLAYER\n") < 0 ||
+                fprintf(file, "goals=%d\n", player->stats.field_player.goals) < 0 ||
+                fprintf(file, "assists=%d\n", player->stats.field_player.assists) < 0) {
+                write_ok = false;
+                break;
+            }
+        } else {
+            fprintf(stderr, "Error: invalid position for player ID %d.\n", player->id);
+            write_ok = false;
             break;
+        }
+
+        if (fprintf(file, "\n") < 0) {
+            write_ok = false;
+            break;
+        }
     }
-
-    int write_error = ferror(file);
-
-    if (fclose(file) != 0 || write_error) {
-        printf("Error: could not write '%s'.\n", path);
-        return false;
-    }
-
-    return true;
+    return finish_temp_file(file, temp_path, path, write_ok);
 }

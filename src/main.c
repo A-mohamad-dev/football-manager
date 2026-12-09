@@ -9,8 +9,8 @@
 #include "models.h"
 #include "player_manager.h"
 
-#define DEFAULT_CLUBS_FILE "clubs.csv"
-#define DEFAULT_PLAYERS_FILE "players.txt"
+#define DEFAULT_CLUBS_FILE "data/clubs.csv"
+#define DEFAULT_PLAYERS_FILE "data/players.txt"
 
 static void print_menu(void) {
     printf("\n===== Football Manager =====\n");
